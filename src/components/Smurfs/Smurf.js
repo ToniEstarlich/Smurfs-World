@@ -3,18 +3,22 @@ import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 
 export default class Smurf {
   constructor({
-    characterPath = "/smurfs/smurf/smurf.fbx",
-    animPath = "/smurfs/smurf/Walk.fbx",
-    eyesPath = "/textures/Eyes.png",
-    baseLeftPath = "/textures/basecolor-left.png",
+    characterPath = "smurfs/smurf/smurf.fbx",
+    animPath = "smurfs/smurf/Walk.fbx",
+    eyesPath = "textures/Eyes.png",
+    baseLeftPath = "textures/basecolor-left.png",
     scale = 0.6,
     rotationY = Math.PI,
     positionY = 0
   } = {}) {
     this.loaderFBX = new FBXLoader();
 
-    this.characterPath = characterPath;
-    this.animPath = animPath;
+    const BASE = import.meta.env.BASE_URL || "./"; // Esto hace que funcione offline y online
+
+    this.characterPath = BASE + characterPath;
+    this.animPath = BASE + animPath;
+    this.eyesPath = BASE + eyesPath;
+    this.baseLeftPath = BASE + baseLeftPath;
 
     this.scale = scale;
     this.rotationY = rotationY;
@@ -26,18 +30,16 @@ export default class Smurf {
 
     const loaderTex = new THREE.TextureLoader();
 
-    // Fixed the extra 'x' here
-    this.eyesTex = loaderTex.load(eyesPath);
+    this.eyesTex = loaderTex.load(this.eyesPath);
     this.eyesTex.colorSpace = THREE.SRGBColorSpace;
 
-    this.baseTex = loaderTex.load(baseLeftPath);
+    this.baseTex = loaderTex.load(this.baseLeftPath);
     this.baseTex.colorSpace = THREE.SRGBColorSpace;
 
-    // Configure texture tiling / offset (useful if using atlas textures)
     this.baseTex.wrapS = THREE.RepeatWrapping;
     this.baseTex.wrapT = THREE.RepeatWrapping;
     this.baseTex.repeat.set(1, 1);
-    this.baseTex.offset.set(1, 0);
+    this.baseTex.offset.set(0, 0); // offset a 0 para simplificar
   }
 
   load(scene, onLoaded) {
@@ -74,6 +76,7 @@ export default class Smurf {
         scene.add(character);
         this.object = character;
 
+        // Cargar animación
         this.loaderFBX.load(
           this.animPath,
           (animFbx) => {
@@ -83,7 +86,6 @@ export default class Smurf {
             }
 
             const clip = animFbx.animations[0];
-
             this.mixer = new THREE.AnimationMixer(character);
             this.action = this.mixer.clipAction(clip);
 
