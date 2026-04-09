@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 export function createLights(scene) {
-  const sun = new THREE.DirectionalLight("#ffffff", 1.1);
+  const sun = new THREE.DirectionalLight("#c7f8ff", 4.1);
   sun.position.set(80, 120, 50);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);

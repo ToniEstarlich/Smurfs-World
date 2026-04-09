@@ -4,19 +4,28 @@ import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 export default class Smurf {
   constructor({
     characterPath = "smurfs/smurf/smurf.fbx",
-    animPath = "smurfs/smurf/Walk.fbx",
+
+    walkPath = "smurfs/smurf/Walk.fbx",
+    idlePath = "smurfs/smurf/Idle.fbx",
+    talkPath = "smurfs/smurf/Talk.fbx",
+
     eyesPath = "textures/Eyes.png",
     baseLeftPath = "textures/basecolor-left.png",
+
     scale = 0.6,
     rotationY = Math.PI,
     positionY = 0
   } = {}) {
     this.loaderFBX = new FBXLoader();
 
-    const BASE = import.meta.env.BASE_URL || "./"; // Esto hace que funcione offline y online
+    const BASE = import.meta.env.BASE_URL || "./";
 
     this.characterPath = BASE + characterPath;
-    this.animPath = BASE + animPath;
+
+    this.walkPath = BASE + walkPath;
+    this.idlePath = BASE + idlePath;
+    this.talkPath = BASE + talkPath;
+
     this.eyesPath = BASE + eyesPath;
     this.baseLeftPath = BASE + baseLeftPath;
 
@@ -26,7 +35,9 @@ export default class Smurf {
 
     this.object = null;
     this.mixer = null;
-    this.action = null;
+
+    this.actions = {};
+    this.currentAction = null;
 
     const loaderTex = new THREE.TextureLoader();
 
@@ -39,7 +50,7 @@ export default class Smurf {
     this.baseTex.wrapS = THREE.RepeatWrapping;
     this.baseTex.wrapT = THREE.RepeatWrapping;
     this.baseTex.repeat.set(1, 1);
-    this.baseTex.offset.set(0, 0); // offset a 0 para simplificar
+    this.baseTex.offset.set(0, 0);
   }
 
   load(scene, onLoaded) {
@@ -76,31 +87,59 @@ export default class Smurf {
         scene.add(character);
         this.object = character;
 
-        // Cargar animación
-        this.loaderFBX.load(
-          this.animPath,
-          (animFbx) => {
-            if (!animFbx.animations || animFbx.animations.length === 0) {
-              console.error("Animation FBX contains no animations.");
-              return;
-            }
+        this.mixer = new THREE.AnimationMixer(character);
 
-            const clip = animFbx.animations[0];
-            this.mixer = new THREE.AnimationMixer(character);
-            this.action = this.mixer.clipAction(clip);
+        // cargar todas las animaciones
+        this.loadAnimation(this.walkPath, "walk", () => {
+          this.loadAnimation(this.idlePath, "idle", () => {
+            this.loadAnimation(this.talkPath, "talk", () => {
+              // cuando termine de cargar todo, empieza en walk
+              this.play("walk");
 
-            this.action.setLoop(THREE.LoopRepeat);
-            this.action.play();
-
-            if (onLoaded) onLoaded(this);
-          },
-          undefined,
-          (error) => console.error("Error loading FBX animation:", error)
-        );
+              if (onLoaded) onLoaded(this);
+            });
+          });
+        });
       },
       undefined,
       (error) => console.error("Error loading FBX character:", error)
     );
+  }
+
+  loadAnimation(path, name, onDone) {
+    this.loaderFBX.load(
+      path,
+      (animFbx) => {
+        if (!animFbx.animations || animFbx.animations.length === 0) {
+          console.error(`${name} FBX has no animations`);
+          return;
+        }
+
+        const clip = animFbx.animations[0];
+        this.actions[name] = this.mixer.clipAction(clip);
+
+        this.actions[name].setLoop(THREE.LoopRepeat);
+
+        if (onDone) onDone();
+      },
+      undefined,
+      (error) => console.error(`Error loading ${name} animation:`, error)
+    );
+  }
+
+  play(name) {
+    if (!this.actions[name]) return;
+
+    const newAction = this.actions[name];
+
+    if (this.currentAction === newAction) return;
+
+    if (this.currentAction) {
+      this.currentAction.fadeOut(0.3);
+    }
+
+    newAction.reset().fadeIn(0.3).play();
+    this.currentAction = newAction;
   }
 
   update(delta) {
